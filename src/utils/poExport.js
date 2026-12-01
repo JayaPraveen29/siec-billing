@@ -11,7 +11,8 @@
 
 import * as XLSX from "xlsx";
 import { effectiveMatAdvPercent, isMatAdvNA } from "./ledger";
-import { fmtNum, fmtDate, fmtToday, drawPdfCompany } from "./format";
+import { isCTType } from "./groups";
+import { fmtNum, fmtNumD, fmtDate, fmtToday, drawPdfCompany } from "./format";
 
 // Same palette as src/styles/variables.css, used to color specific
 // cells (Balance column, Net Receivable, Bal to be received) so the PDF
@@ -34,7 +35,7 @@ function num(v) {
 // screen (see SUMMARY_ROW_DEFS in POSheet.jsx). Kept in sync manually since
 // the page builds a couple of labels from the PO's live percentages.
 function summaryRowDefs(po) {
-  const isCT = po.workType === "CT";
+  const isCT = isCTType(po.workType);
   const defs = [
     { no: 1, label: "Unit Rate", getVal: (r) => (r ? r.unitRate : null), decimals: 2, unitRateRow: true },
     { no: 2, label: "Basic Value", getVal: (r) => r?.basic, decimals: 2 },
@@ -67,7 +68,7 @@ function buildMatrix(po, ledger) {
   const header = [
     "No.",
     "Description",
-    po.workType === "CT" ? "Nos." : "Wt./Kg",
+    isCTType(po.workType) ? "Nos." : "Wt./Kg",
     ...invoices.map((inv) => inv.invoiceNo || ""),
     "Bala/Total",
   ];
@@ -145,7 +146,7 @@ export function exportPOSheetToExcel(po, ledger, filename = `${po.code || "PO"}-
 
   const rows = [
     [`PO Billing Ledger — ${po.code || ""} (${po.poNumber || ""})`],
-    [`Unit Rate: ₹${fmtNum(po.unitRate, 2)}/${po.workType === "CT" ? "Nos." : "kg"}   GST: ${po.gstPercent}%   Generated: ${fmtToday()}`],
+    [`Unit Rate: ₹${fmtNum(po.unitRate, 2)}/${isCTType(po.workType) ? "Nos." : "kg"}   GST: ${po.gstPercent}%   Generated: ${fmtToday()}`],
     [],
     header,
     ...itemRows,
@@ -207,7 +208,7 @@ export async function exportPOSheetToPDF(
 
   doc.setFontSize(9);
   doc.text(
-    `Unit Rate: Rs.${fmtNum(po.unitRate, 2)}/${po.workType === "CT" ? "Nos." : "kg"}   GST: ${po.gstPercent}%   TDS: ${po.tdsPercent}%${po.workType === "CT" ? "" : `   Mat. Adv.: ${effectiveMatAdvPercent(po)}%`}`,
+    `Unit Rate: Rs.${fmtNum(po.unitRate, 2)}/${isCTType(po.workType) ? "Nos." : "kg"}   GST: ${po.gstPercent}%   TDS: ${po.tdsPercent}%${isCTType(po.workType) ? "" : `   Mat. Adv.: ${effectiveMatAdvPercent(po)}%`}`,
     40,
     58
   );
@@ -220,12 +221,19 @@ export async function exportPOSheetToPDF(
     return v ? fmtNum(v, decimals) : "-";
   };
 
+  // Quantity cells (items / totals): Coal Tub (CT / CTS) quantities are whole Nos.,
+  // so no decimals; other work types keep the usual format.
+  const fmtQtyCell = (v, ci) =>
+    isCTType(po.workType) && ci >= 2 && typeof v === "number"
+      ? v ? fmtNumD(v, 0) : "-"
+      : fmtCell(v, 2);
+
   // ---- 3-row header band, mirroring the <thead> in POSheet.jsx ----
   const head = [
     [
       { content: "No.", rowSpan: 3 },
       { content: "Description", rowSpan: 3 },
-      { content: po.workType === "CT" ? "Nos." : "Wt./Kg", rowSpan: 3, styles: { halign: "right" } },
+      { content: isCTType(po.workType) ? "Nos." : "Wt./Kg", rowSpan: 3, styles: { halign: "right" } },
       ...(invoices.length > 0
         ? [{ content: "Invoice Numbers", colSpan: invoices.length, styles: { halign: "center" } }]
         : []),
@@ -245,11 +253,11 @@ export async function exportPOSheetToPDF(
   const rowMeta = [];
 
   ledger.itemRows.forEach((it, i) => {
-    body.push(itemRows[i].map((v, ci) => fmtCell(v, ci === 2 ? 2 : 2)));
+    body.push(itemRows[i].map((v, ci) => fmtQtyCell(v, ci)));
     rowMeta.push({ type: "item", balanceColor: it.balanceQty > 0.001 ? COLOR_WARN : COLOR_OK });
   });
 
-  body.push(totalRow.map((v, ci) => fmtCell(v, ci === 2 ? 2 : 2)));
+  body.push(totalRow.map((v, ci) => fmtQtyCell(v, ci)));
   rowMeta.push({
     type: "total",
     bold: true,
@@ -257,7 +265,7 @@ export async function exportPOSheetToPDF(
     balanceColor: ledger.totals.balanceQty > 0.001 ? COLOR_WARN : COLOR_OK,
   });
 
-  body.push(summaryHeaderRow.map((v, ci) => fmtCell(v, ci === 2 ? 2 : 2)));
+  body.push(summaryHeaderRow.map((v, ci) => fmtQtyCell(v, ci)));
   rowMeta.push({ type: "summaryHeader", bold: true, fill: true });
 
   summaryRows.forEach((r) => {

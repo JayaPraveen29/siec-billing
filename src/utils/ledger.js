@@ -4,6 +4,8 @@
 // -> TDS -> Net Receivable -> Balance to be Received, plus a running
 // material-advance ledger and per-item quantity balances.
 
+import { isCTType } from "./groups";
+
 // Material Advance % used when a PO has none stored (missing, empty or 0).
 // Some POs were saved without it, which made every Material Advance show "-".
 export const DEFAULT_MAT_ADV_PERCENT = 20;
@@ -67,7 +69,7 @@ export function computePOLedger(po, items, invoices) {
   // blow up the totals.
   const matAdvPercent = effectiveMatAdvPercent(po);
   const openingMatAdvance = num(po.openingMatAdvance);
-  const isCT = po.workType === "CT";
+  const isCT = isCTType(po.workType);
   // Coal Tub POs take no material advance at all.
   const poNA = isCT || isMatAdvNA(po);
   const itemById = {};

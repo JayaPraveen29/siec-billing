@@ -3,7 +3,7 @@
 // BillWiseReport.jsx — Excel via SheetJS (xlsx), PDF via jspdf + jspdf-autotable.
 
 import * as XLSX from "xlsx";
-import { fmtNum, fmtDate, drawPdfCompany } from "./format";
+import { fmtNum, fmtByWorkType, fmtDate, drawPdfCompany } from "./format";
 import { billWiseQtyColumns } from "./billWiseReport";
 
 function stamp() {
@@ -23,8 +23,8 @@ function buildColumns({ showArea = true, qtyCols } = {}) {
   qc.forEach((c) =>
     cols.push({
       h: c.label,
-      v: (r) => (r[c.key] > 0 ? fmtNum(r[c.key], c.type === "CT" ? 0 : 1) : "-"),
-      t: (g) => fmtNum(g[c.key], c.type === "CT" ? 0 : 1),
+      v: (r) => (r[c.key] > 0 ? fmtByWorkType(r[c.key], c.type) : "-"),
+      t: (g) => fmtByWorkType(g[c.key], c.type),
       w: 12,
       right: true,
     })

@@ -193,18 +193,22 @@ function exportToExcel(units, grand) {
   XLSX.writeFile(wb, `Pending-Payments-${stamp()}.xlsx`);
 }
 
+// Left margin of the PDF (pt) - larger than the right so the content sits
+// further right on the page.
+const PDF_LEFT_MARGIN = 80;
+
 async function exportToPDF(units, grand, company) {
   const { default: jsPDF } = await import("jspdf");
   const autoTable = (await import("jspdf-autotable")).default;
   const rows = buildExportRows(units, grand);
 
   const doc = new jsPDF({ orientation: "portrait", unit: "pt", format: "a4" });
-  drawPdfCompany(doc, company);
+  drawPdfCompany(doc, company, PDF_LEFT_MARGIN);
   doc.setFontSize(11);
   doc.setFont(undefined, "normal");
-  doc.text("Pending Payments Report", 40, 40);
+  doc.text("Pending Payments Report", PDF_LEFT_MARGIN, 40);
   doc.setFontSize(9);
-  doc.text(`POs: ${units.reduce((n, u) => n + u.pos.length, 0)}`, 40, 58);
+  doc.text(`POs: ${units.reduce((n, u) => n + u.pos.length, 0)}`, PDF_LEFT_MARGIN, 58);
 
   autoTable(doc, {
     // Merged cells: the first cell carries a colSpan, the cells it covers are dropped.
@@ -217,7 +221,7 @@ async function exportToPDF(units, grand, company) {
         : r.cells.map((v) => String(v))
     ),
     startY: 72,
-    margin: { left: 40, right: 40 },
+    margin: { left: PDF_LEFT_MARGIN, right: 40 },
     tableWidth: "wrap", // columns shrink to their content - no extra gaps
     theme: "grid",
     styles: {

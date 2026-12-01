@@ -4,7 +4,7 @@ import { ArrowLeft, Plus, Trash2, ClipboardPaste } from "lucide-react";
 import { createPOSheet, addItemsBulk } from "../../services/poService";
 import { parseBulkItemsText } from "../PO/POSheet";
 import { fmtNum } from "../../utils/format";
-import { PO_GROUPS, WORK_TYPES } from "../../utils/groups";
+import { PO_GROUPS, WORK_TYPES, isCTType } from "../../utils/groups";
 import TitleBlock from "../../components/TitleBlock";
 import "./POCreate.css";
 
@@ -47,7 +47,7 @@ export default function POCreate() {
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState("");
 
-  const isCT = form.workType === "CT";
+  const isCT = isCTType(form.workType);
   const ctNumbers = Number(itemForm.numbers);
   const ctWeight =
     Number.isFinite(ctNumbers) && ctNumbers > 0
@@ -89,7 +89,7 @@ export default function POCreate() {
   }
 
   function handleWorkTypeChange(value) {
-    const switchingCT = (value === "CT") !== (form.workType === "CT");
+    const switchingCT = isCTType(value) !== isCTType(form.workType);
     if (switchingCT && items.length > 0) {
       const ok = window.confirm(
         "Changing to/from CT changes the item format. Items added so far will be cleared. Continue?"

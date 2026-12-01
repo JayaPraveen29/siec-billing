@@ -15,9 +15,9 @@ import {
   updatePOSheet,
 } from "../../services/poService";
 import { computePOLedger, CT_GST_TDS_PERCENT, CT_TUB_WEIGHT_KG, effectiveMatAdvPercent, isMatAdvNA, isNAValue } from "../../utils/ledger";
-import { fmtINR, fmtNum, fmtDate, toInputDate } from "../../utils/format";
+import { fmtINR, fmtNum, fmtNumD, fmtDate, toInputDate } from "../../utils/format";
 import { exportPOSheetToExcel, exportPOSheetToPDF } from "../../utils/poExport";
-import { PO_GROUPS, WORK_TYPES } from "../../utils/groups";
+import { PO_GROUPS, WORK_TYPES, isCTType } from "../../utils/groups";
 import TitleBlock from "../../components/TitleBlock";
 import Loading from "../../components/Loading";
 import ConfirmDialog from "../../components/ConfirmDialog";
@@ -482,9 +482,9 @@ export default function POSheet() {
   // PO-level "Wt./Kg" column of the summary rows at all times, so it stays
   // stable whether or not invoices exist. Mirrors the per-invoice maths in
   // ledger.js.
-  const isCT = po?.workType === "CT";
+  const isCT = isCTType(po?.workType);
   // Quantity formatter: Nos. for Coal Tub (whole numbers when possible), kg otherwise.
-  const qd = (v) => fmtNum(v, isCT && Number.isInteger(Number(v)) ? 0 : 2);
+  const qd = (v) => (isCT ? fmtNumD(v, 0) : fmtNum(v));
 
   const poProjection = useMemo(() => {
     if (!po || !ledger) return null;
@@ -562,7 +562,7 @@ export default function POSheet() {
     ];
     // Coal Tub: no Material Advance rows; GST TDS row is CT-only.
     return defs.filter((d) =>
-      po.workType === "CT" ? d.no !== 6 && d.no !== 9 : !d.ctOnly
+      isCTType(po.workType) ? d.no !== 6 && d.no !== 9 : !d.ctOnly
     );
   }, [po]);
 
@@ -651,7 +651,7 @@ export default function POSheet() {
             { label: "Sheet Code", value: po.code },
             { label: "Unit Rate", value: `₹${fmtNum(po.unitRate, 2)}/${isCT ? "Nos." : "kg"}` },
             ...(isCT
-              ? [{ label: "Total Coal Tubs", value: `${fmtNum(poProjection?.totalNumbers ?? 0, 0)} Nos.` }]
+              ? [{ label: "Total Coal Tubs", value: `${fmtNumD(poProjection?.totalNumbers ?? 0, 0)} Nos.` }]
               : []),
             { label: "GST", value: `${po.gstPercent}%` },
           ]}
@@ -1964,7 +1964,7 @@ function InvoiceModal({ isCT, mode, data, items, onCancel, onSave }) {
                 <div className="item-list-desc">
                   <span className="item-list-sr">{it.srNo}</span>
                   {it.description}
-                  <span className="item-list-bal">(bal. {isCT ? fmtNum(it.balanceQty, Number.isInteger(it.balanceQty) ? 0 : 2) : fmtNum(it.balanceQty, 2)} {isCT ? "Nos." : "kg"})</span>
+                  <span className="item-list-bal">(bal. {isCT ? fmtNumD(it.balanceQty, 0) : fmtNum(it.balanceQty, 2)} {isCT ? "Nos." : "kg"})</span>
                 </div>
                 <input
                   type="number"

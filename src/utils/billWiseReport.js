@@ -5,6 +5,7 @@
 // filtered by bill number, bill date, PO and payment status.
 
 import { computePOLedger } from "./ledger";
+import { isCTType } from "./groups";
 
 function num(v) {
   const n = Number(v);
@@ -28,6 +29,7 @@ export function billWiseQtyColumns(workType) {
   const all = [
     { key: "qtyStrl", label: "STRL (kg)", type: "STRL" },
     { key: "qtyCt", label: "CT (Nos.)", type: "CT" },
+    { key: "qtyCts", label: "CTS (Nos.)", type: "CTS" },
     { key: "qtyScrap", label: "SCRAP (kg)", type: "SCRAP" },
   ];
   const one = all.filter((c) => c.type === workType);
@@ -36,7 +38,7 @@ export function billWiseQtyColumns(workType) {
 
 /** Area column applies to Coal Tub bills: shown for the CT and All filters. */
 export function billWiseShowArea(workType) {
-  return workType === "CT" || !workType || workType === "all" || workType === "All" || workType === "none";
+  return isCTType(workType) || !workType || workType === "all" || workType === "All" || workType === "none";
 }
 
 /**
@@ -48,7 +50,7 @@ export function computeBillWiseReport(poSheets) {
 
   poSheets.forEach(({ po, items, invoices }) => {
     const ledger = computePOLedger(po, items, invoices);
-    const wt = po.workType === "CT" ? "CT" : po.workType === "SCRAP" ? "SCRAP" : "STRL";
+    const wt = po.workType === "CTS" ? "CTS" : isCTType(po.workType) ? "CT" : po.workType === "SCRAP" ? "SCRAP" : "STRL";
     ledger.invoiceRows.forEach((inv) => {
       const paymentStatus =
         inv.balanceToReceive <= MONEY_EPSILON
@@ -59,7 +61,7 @@ export function computeBillWiseReport(poSheets) {
 
       // Coal Tub only: the area(s) of the items billed on this bill.
       const area =
-        po.workType === "CT"
+        isCTType(po.workType)
           ? [
               ...new Set(
                 items
@@ -72,7 +74,7 @@ export function computeBillWiseReport(poSheets) {
 
       rows.push({
         poId: po.id,
-        isCT: po.workType === "CT",
+        isCT: isCTType(po.workType),
         area,
         poCode: po.code,
         poNumber: po.poNumber,
@@ -84,6 +86,7 @@ export function computeBillWiseReport(poSheets) {
         // type set is counted under STRL.
         qtyStrl: wt === "STRL" ? inv.qty : 0,
         qtyCt: wt === "CT" ? inv.qty : 0,
+        qtyCts: wt === "CTS" ? inv.qty : 0,
         qtyScrap: wt === "SCRAP" ? inv.qty : 0,
         workTypeKey: wt,
         basic: inv.basic,
@@ -128,6 +131,7 @@ export function computeBillWiseReport(poSheets) {
       acc.qty += r.qty;
       acc.qtyStrl += r.qtyStrl;
       acc.qtyCt += r.qtyCt;
+      acc.qtyCts += r.qtyCts;
       acc.qtyScrap += r.qtyScrap;
       acc.basic += r.basic;
       acc.gst += r.gst;
@@ -144,6 +148,7 @@ export function computeBillWiseReport(poSheets) {
       qty: 0,
       qtyStrl: 0,
       qtyCt: 0,
+      qtyCts: 0,
       qtyScrap: 0,
       basic: 0,
       gst: 0,

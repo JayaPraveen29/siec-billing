@@ -3,7 +3,7 @@
 // PDF via jspdf + jspdf-autotable.
 
 import * as XLSX from "xlsx";
-import { fmtNum, drawPdfCompany } from "./format";
+import { fmtNum, fmtNumD, drawPdfCompany } from "./format";
 import { QTY_STATUS_LABELS, PAYMENT_STATUS_LABELS, getPOWiseColumnConfig } from "./poWiseReport";
 
 // Column specs: one entry per column. `v` reads a row value, `t` reads the
@@ -19,7 +19,7 @@ function buildColumns(workType) {
     { h: "Invoices", v: (r) => r.invoiceCount, w: 9, right: true },
     ...(cfg.showNos
       ? [
-          { h: "Nos. Ordered", v: (r) => (r.isCT ? n(r.nosOrdered) : "-"), t: (g) => n(g.nosOrdered), dec: 0, w: 12, right: true },
+          { h: "Nos. Ordered", v: (r) => (r.isCT ? n(r.nosOrdered) : "-"), t: (g) => n(g.nosOrdered), dec: 0, whole: true, w: 12, right: true },
         ]
       : []),
     { h: "Wt. Ordered (kg)", v: (r) => n(r.kgOrdered), t: (g) => n(g.kgOrdered), dec: 1, w: 15, right: true },
@@ -79,7 +79,7 @@ export function exportPOWiseReportToExcel(
 
 // PDF cells: numbers get the column's decimals, text stays as-is.
 function fmtPdf(c, v) {
-  return c.dec !== undefined && typeof v === "number" ? fmtNum(v, c.dec) : String(v);
+  return c.dec !== undefined && typeof v === "number" ? (c.whole ? fmtNumD(v, 0) : fmtNum(v)) : String(v);
 }
 
 export async function exportPOWiseReportToPDF(

@@ -89,19 +89,19 @@ export async function exportPendingPaymentsToPDF(
   const autoTable = (await import("jspdf-autotable")).default;
 
   const doc = new jsPDF({ orientation: "landscape", unit: "pt", format: "a4" });
-  drawPdfCompany(doc, company);
+  drawPdfCompany(doc, company, 80);
   doc.setFontSize(11);
   doc.setFont(undefined, "normal");
-  doc.text("Pending Payments Report", 40, 40);
+  doc.text("Pending Payments Report", 80, 40);
   doc.setFontSize(9);
-  doc.text(`Pending bills: ${rows.length}`, 40, 58);
+  doc.text(`Pending bills: ${rows.length}`, 80, 58);
 
   autoTable(doc, {
     head: [HEADERS],
     body: rows.map((r) => rowToArray(r).map((v) => String(v))),
     foot: [totalRow(totals)],
     startY: 72,
-    margin: { left: 40, right: 40 },
+    margin: { left: 80, right: 40 },
     theme: "grid",
     styles: {
       fontSize: 7,

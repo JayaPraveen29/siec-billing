@@ -9,7 +9,7 @@ import {
   getPOWiseColumnConfig,
   PAYMENT_STATUS_LABELS,
 } from "../../utils/poWiseReport";
-import { fmtNum, fmtINR , fmtToday } from "../../utils/format";
+import { fmtNum, fmtNumD, fmtINR , fmtToday } from "../../utils/format";
 import {
   exportPOWiseReportToExcel,
   exportPOWiseReportToPDF,
@@ -188,7 +188,7 @@ export default function POWiseReport() {
                   <td className="text-rivet">{r.poCode}</td>
                   <td className="text-right tabular">{r.invoiceCount}</td>
                   {cols.showNos && (
-                    <td className="text-right tabular">{r.isCT ? fmtNum(r.nosOrdered, 0) : "-"}</td>
+                    <td className="text-right tabular">{r.isCT ? fmtNumD(r.nosOrdered, 0) : "-"}</td>
                   )}
                   <td className="text-right tabular">{fmtNum(r.kgOrdered, 1)}</td>
                   <td className="text-right tabular">{fmtNum(r.kgBilled, 1)}</td>
@@ -232,7 +232,7 @@ export default function POWiseReport() {
                 <td>Grand Total</td>
                 <td></td>
                 {cols.showNos && (
-                  <td className="text-right tabular">{fmtNum(report.grandTotal.nosOrdered, 0)}</td>
+                  <td className="text-right tabular">{fmtNumD(report.grandTotal.nosOrdered, 0)}</td>
                 )}
                 <td className="text-right tabular">
                   {fmtNum(report.grandTotal.kgOrdered, 1)}

@@ -4,6 +4,7 @@
 // row: quantity progress + financial progress, each tracked independently.
 
 import { computePOLedger, CT_TUB_WEIGHT_KG } from "./ledger";
+import { isCTType } from "./groups";
 
 function num(v) {
   const n = Number(v);
@@ -27,7 +28,7 @@ export function computePOWiseReport(poSheets) {
     const weightBalance = totals.balanceQty;
     // Coal Tub POs are quantified in Nos. (tubs); kg = Nos. x tub weight.
     // Other POs are already in kg and have no Nos.
-    const isCT = po.workType === "CT";
+    const isCT = isCTType(po.workType);
     const kgFactor = isCT ? CT_TUB_WEIGHT_KG : 1;
     const nosOrdered = isCT ? weightOrdered : 0;
     const nosBilled = isCT ? weightBilled : 0;
@@ -146,7 +147,7 @@ export function computePOWiseReport(poSheets) {
  *  - STRL / SCRAP    -> kg columns + Mat. Adv., no CT-only GST TDS.
  */
 export function getPOWiseColumnConfig(workType) {
-  const isCT = workType === "CT";
+  const isCT = isCTType(workType);
   const isAll = !workType || workType === "all" || workType === "All" || workType === "none";
   return {
     isCT,

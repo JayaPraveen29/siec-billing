@@ -10,9 +10,9 @@ import {
 } from "../../utils/billWiseReport";
 import * as XLSX from "xlsx";
 import { computePOLedger } from "../../utils/ledger";
-import { fmtNum, fmtINR, fmtDate , fmtToday, drawPdfCompany } from "../../utils/format";
+import { fmtNum, fmtByWorkType, fmtINR, fmtDate , fmtToday, drawPdfCompany } from "../../utils/format";
 import GroupSelect, { WorkTypeSelect } from "../../components/GroupSelect";
-import { matchesGroup, matchesWorkType } from "../../utils/groups";
+import { matchesGroup, matchesWorkType, isCTType } from "../../utils/groups";
 import { companyName } from "../../utils/format";
 import TitleBlock from "../../components/TitleBlock";
 import Loading from "../../components/Loading";
@@ -65,8 +65,8 @@ function buildColumns({ showArea, qtyCols, ctMode }) {
   qtyCols.forEach((c) =>
     cols.push({
       h: c.label,
-      v: (r) => (r[c.key] > 0 ? fmtNum(r[c.key], c.type === "CT" ? 0 : 1) : "-"),
-      t: (g) => fmtNum(g[c.key], c.type === "CT" ? 0 : 1),
+      v: (r) => (r[c.key] > 0 ? fmtByWorkType(r[c.key], c.type) : "-"),
+      t: (g) => fmtByWorkType(g[c.key], c.type),
       w: 12,
       right: true,
     })
@@ -176,7 +176,7 @@ export default function BillWiseReport() {
   }, [allData, group, workType]);
 
   // Work Type = CT: Mat. Adv. column is hidden (GST TDS is always shown).
-  const ctMode = workType === "CT";
+  const ctMode = isCTType(workType);
   const showArea = billWiseShowArea(workType);
   const qtyCols = billWiseQtyColumns(workType);
 
@@ -337,7 +337,7 @@ export default function BillWiseReport() {
                   {showArea && <td>{r.area || "-"}</td>}
                   {qtyCols.map((c) => (
                     <td key={c.key} className="text-right tabular">
-                      {r[c.key] > 0 ? fmtNum(r[c.key], c.type === "CT" ? 0 : 1) : "-"}
+                      {r[c.key] > 0 ? fmtByWorkType(r[c.key], c.type) : "-"}
                     </td>
                   ))}
                   <td className="text-right tabular">{fmtNum(r.basic, 2)}</td>
@@ -371,7 +371,7 @@ export default function BillWiseReport() {
                 {showArea && <td></td>}
                 {qtyCols.map((c) => (
                   <td key={c.key} className="text-right tabular">
-                    {fmtNum(report.grandTotal[c.key], c.type === "CT" ? 0 : 1)}
+                    {fmtByWorkType(report.grandTotal[c.key], c.type)}
                   </td>
                 ))}
                 <td className="text-right tabular">{fmtINR(report.grandTotal.basic)}</td>

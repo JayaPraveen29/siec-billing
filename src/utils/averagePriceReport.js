@@ -9,7 +9,7 @@
 //                             company group the PO belongs to
 //   Totals                 -> Total MT, Total Basic, Avg Rate (= Basic / MT)
 
-import { PO_GROUPS, WORK_TYPES } from "./groups";
+import { PO_GROUPS, WORK_TYPES, isCTType } from "./groups";
 import { inFinancialYear } from "./financialYear";
 import { CT_TUB_WEIGHT_KG, ctItemNumbers, computePOLedger } from "./ledger";
 
@@ -44,7 +44,7 @@ export function computeAveragePriceReport(poSheets, { fy = "all" } = {}) {
       inFinancialYear(inv.invoiceDate, fy)
     );
     if (fy !== "all" && fyInvoices.length === 0) return;
-    const isCT = po.workType === "CT";
+    const isCT = isCTType(po.workType);
     // Coal Tub POs are priced per tub (Nos.), not per kg:
     //   KG price = unit rate / 586      qty kg = PO qty (Nos.) x 586
     const unitRate = isCT ? num(po.unitRate) / CT_TUB_WEIGHT_KG : num(po.unitRate);
