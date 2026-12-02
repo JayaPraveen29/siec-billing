@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useState } from "react";
 import { useNavigate } from "react-router-dom";
-import { RefreshCw, FileSpreadsheet, FileText, Search } from "lucide-react";
+import { RefreshCw, FileSpreadsheet, FileText, Search, CalendarRange } from "lucide-react";
 import { fetchAllPOData } from "../../services/poService";
 import {
   computeMaterialAdvanceReport,
@@ -34,6 +34,66 @@ const exportHeaders = (advLabel) => ["S.No.", "PO", advLabel, "Adjusted", "Bala.
 
 // Bala. Mat. Adv. = Material Advance (1st value column) - Adjusted (2nd).
 const balaMatAdv = (r) => (r.recovered || 0) - (r.balanceAdvance || 0);
+
+// ---- Date range helpers (local date parts, no UTC shifting - safe for IST) ----
+const pad2 = (n) => String(n).padStart(2, "0");
+const ymd = (d) => `${d.getFullYear()}-${pad2(d.getMonth() + 1)}-${pad2(d.getDate())}`;
+
+// offset 0 = this month, -1 = last month
+function monthRange(offset = 0) {
+  const now = new Date();
+  const from = new Date(now.getFullYear(), now.getMonth() + offset, 1);
+  const to = new Date(now.getFullYear(), now.getMonth() + offset + 1, 0);
+  return { from: ymd(from), to: ymd(to) };
+}
+
+// Any date value (yyyy-mm-dd string, Date, Firestore Timestamp) -> "yyyy-mm-dd".
+function dayKey(d) {
+  if (!d) return null;
+  const m = /^(\d{4})-(\d{2})-(\d{2})/.exec(String(d));
+  if (m) return `${m[1]}-${m[2]}-${m[3]}`;
+  const date = typeof d.toDate === "function" ? d.toDate() : new Date(d);
+  if (Number.isNaN(date.getTime())) return null;
+  return ymd(date);
+}
+
+// Inline styles so this one file matches the other controls (same plate
+// background, line border, radius, font and height as the <select>s).
+const ctrlBase = {
+  background: "var(--color-plate)",
+  border: "1px solid var(--color-line)",
+  borderRadius: "var(--radius-sm)",
+  color: "var(--color-paper)",
+  padding: "0.5rem 0.6rem",
+  fontSize: "0.875rem",
+  fontFamily: "var(--font-body)",
+  lineHeight: "normal",
+  boxSizing: "border-box",
+  height: "2.375rem",
+};
+const monthBtnStyle = (active) => ({
+  ...ctrlBase,
+  cursor: "pointer",
+  whiteSpace: "nowrap",
+  ...(active
+    ? { borderColor: "var(--color-rivet)", color: "var(--color-rivet)" }
+    : null),
+});
+const dateInputStyle = {
+  ...ctrlBase,
+  width: "9.5rem",
+  colorScheme: "dark", // dark calendar icon / popup
+  letterSpacing: "normal",
+};
+
+const fmtDMY = (s) => (s ? s.split("-").reverse().join("-") : "");
+
+function periodLabel(from, to) {
+  if (from && to) return `${fmtDMY(from)} to ${fmtDMY(to)}`;
+  if (from) return `From ${fmtDMY(from)}`;
+  if (to) return `Up to ${fmtDMY(to)}`;
+  return "";
+}
 
 function stamp() {
   return new Date().toISOString().slice(0, 10);
@@ -113,8 +173,11 @@ async function makePortrait(wb) {
   });
 }
 
-async function exportToExcel(totals, items, rowCount, advLabel) {
-  const aoa = [exportHeaders(advLabel)];
+async function exportToExcel(totals, items, rowCount, advLabel, period) {
+  const aoa = [];
+  if (period) aoa.push([`Period: ${period}`, "", "", "", ""]);
+  const periodRows = period ? [0] : [];
+  aoa.push(exportHeaders(advLabel));
   const unitRows = [];
   items.forEach((it) => {
     if (it.type === "unit") {
@@ -131,7 +194,7 @@ async function exportToExcel(totals, items, rowCount, advLabel) {
   const ws = XLSX.utils.aoa_to_sheet(aoa);
   ws["!cols"] = [{ wch: 7 }, { wch: 16 }, { wch: 22 }, { wch: 14 }, { wch: 16 }];
   // Unit heading spans the whole row.
-  ws["!merges"] = unitRows.map((r) => ({ s: { r, c: 0 }, e: { r, c: 4 } }));
+  ws["!merges"] = [...periodRows, ...unitRows].map((r) => ({ s: { r, c: 0 }, e: { r, c: 4 } }));
   ws["!margins"] = { left: 0.5, right: 0.5, top: 0.6, bottom: 0.6, header: 0.3, footer: 0.3 };
   const wb = XLSX.utils.book_new();
   XLSX.utils.book_append_sheet(wb, ws, "Material Advance");
@@ -146,7 +209,7 @@ async function exportToExcel(totals, items, rowCount, advLabel) {
   setTimeout(() => URL.revokeObjectURL(a.href), 1000);
 }
 
-async function exportToPDF(totals, items, rowCount, advLabel, company) {
+async function exportToPDF(totals, items, rowCount, advLabel, company, period) {
   const { default: jsPDF } = await import("jspdf");
   const autoTable = (await import("jspdf-autotable")).default;
   const doc = new jsPDF({ orientation: "portrait", unit: "pt", format: "a4" });
@@ -155,7 +218,7 @@ async function exportToPDF(totals, items, rowCount, advLabel, company) {
   doc.setFont(undefined, "normal");
   doc.text("Material Advance Report", 40, 40);
   doc.setFontSize(9);
-  doc.text(`POs: ${rowCount}`, 40, 58);
+  doc.text(`POs: ${rowCount}${period ? `    Period: ${period}` : ""}`, 40, 58);
 
   const body = items.map((it) => {
     if (it.type === "unit")
@@ -220,6 +283,10 @@ export default function MaterialAdvanceReport() {
   const [group, setGroup] = useState("all");
   const [workType, setWorkType] = useState("all");
   const [status, setStatus] = useState("all");
+  // Date range applies to invoice dates: "Adjusted" counts only the material
+  // advance deducted on invoices dated inside the range. Empty = all time.
+  const [fromDate, setFromDate] = useState("");
+  const [toDate, setToDate] = useState("");
 
   async function load() {
     setLoading(true);
@@ -259,9 +326,22 @@ export default function MaterialAdvanceReport() {
     //   1 = in progress (some invoicing / payment activity, not complete)
     //   2 = not started (no invoices raised yet)
     const stageById = {};
+    const hasInRange = {};
+    const rangeActive = !!(fromDate || toDate);
+    const inRange = (d) => {
+      const k = dayKey(d);
+      if (!k) return false; // undated invoices are left out while a range is set
+      if (fromDate && k < fromDate) return false;
+      if (toDate && k > toDate) return false;
+      return true;
+    };
     filtered.forEach(({ po, items, invoices }) => {
       const ledger = computePOLedger(po, items || [], invoices || []);
-      adjustedById[po.id] = ledger.invoiceRows.reduce(
+      const scoped = rangeActive
+        ? ledger.invoiceRows.filter((inv) => inRange(inv.invoiceDate))
+        : ledger.invoiceRows;
+      hasInRange[po.id] = scoped.length > 0;
+      adjustedById[po.id] = scoped.reduce(
         (sum, inv) => sum + n(inv.matAdvance),
         0
       );
@@ -277,7 +357,10 @@ export default function MaterialAdvanceReport() {
       stageById[po.id] = stage;
     });
 
-    const rows = base.rows.map((r) => {
+    const rows = base.rows
+      // With a date range, list only POs that have an invoice in that range.
+      .filter((r) => !rangeActive || hasInRange[r.poId])
+      .map((r) => {
       const advance = poLevelById[r.poId] || 0;
       const adjusted = adjustedById[r.poId] || 0;
       const bala = advance - adjusted;
@@ -308,7 +391,7 @@ export default function MaterialAdvanceReport() {
     );
 
     return { ...base, rows };
-  }, [allData, group, workType]);
+  }, [allData, group, workType, fromDate, toDate]);
 
   const visibleRows = useMemo(() => {
     if (!report) return [];
@@ -318,6 +401,16 @@ export default function MaterialAdvanceReport() {
   // Rows grouped under a unit heading (SIEC once, then ST once).
   const displayItems = useMemo(() => buildDisplayItems(visibleRows), [visibleRows]);
 
+  const period = periodLabel(fromDate, toDate);
+  const thisMonth = monthRange(0);
+  const lastMonth = monthRange(-1);
+  const isThisMonth = fromDate === thisMonth.from && toDate === thisMonth.to;
+  const isLastMonth = fromDate === lastMonth.from && toDate === lastMonth.to;
+  const setRange = (r) => {
+    setFromDate(r.from);
+    setToDate(r.to);
+  };
+
   // Column heading.
   const advLabel = "Material Advance";
 
@@ -326,14 +419,14 @@ export default function MaterialAdvanceReport() {
 
   function handleExportExcel() {
     if (!report) return;
-    exportToExcel(totals, displayItems, visibleRows.length, advLabel);
+    exportToExcel(totals, displayItems, visibleRows.length, advLabel, period);
   }
 
   async function handleExportPdf() {
     if (!report) return;
     setExportingPdf(true);
     try {
-      await exportToPDF(totals, displayItems, visibleRows.length, advLabel, group);
+      await exportToPDF(totals, displayItems, visibleRows.length, advLabel, group, period);
     } finally {
       setExportingPdf(false);
     }
@@ -344,6 +437,8 @@ export default function MaterialAdvanceReport() {
     setGroup("all");
     setWorkType("all");
     setStatus("all");
+    setFromDate("");
+    setToDate("");
   }
 
   return (
@@ -354,6 +449,7 @@ export default function MaterialAdvanceReport() {
           docType="MATERIAL ADVANCE REPORT"
           fields={[
             { label: "POs", value: report ? report.rows.length : "—" },
+            ...(period ? [{ label: "Period", value: period }] : []),
             { label: "Generated", value: fmtToday() },
           ]}
         />
@@ -402,7 +498,43 @@ export default function MaterialAdvanceReport() {
             </option>
           ))}
         </select>
-        {(search || group !== "all" || workType !== "all" || status !== "all") && (
+        <div style={{ display: "flex", alignItems: "center", gap: "0.5rem", flexWrap: "wrap" }}>
+          <CalendarRange size={15} className="text-muted" />
+          <button
+            type="button"
+            style={monthBtnStyle(isThisMonth)}
+            onClick={() => setRange(thisMonth)}
+          >
+            This Month
+          </button>
+          <button
+            type="button"
+            style={monthBtnStyle(isLastMonth)}
+            onClick={() => setRange(lastMonth)}
+          >
+            Last Month
+          </button>
+          <input
+            type="date"
+            style={dateInputStyle}
+            value={fromDate}
+            max={toDate || undefined}
+            onChange={(e) => setFromDate(e.target.value)}
+            title="From date"
+            aria-label="From date"
+          />
+          <span className="text-muted">to</span>
+          <input
+            type="date"
+            style={dateInputStyle}
+            value={toDate}
+            min={fromDate || undefined}
+            onChange={(e) => setToDate(e.target.value)}
+            title="To date"
+            aria-label="To date"
+          />
+        </div>
+        {(search || group !== "all" || workType !== "all" || status !== "all" || fromDate || toDate) && (
           <button type="button" className="matadv-clear" onClick={clearFilters}>
             Clear filters
           </button>
