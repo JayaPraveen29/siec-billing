@@ -49,6 +49,27 @@ function withGstTds(base, poSheets) {
   return { rows, grandTotal: { ...base.grandTotal, gstTds } };
 }
 
+// Totals of the bills currently shown (i.e. after the From / To date range and
+// other filters), so the selected period can be shown above the Grand Total.
+const TOTAL_KEYS = [
+  "qtyStrl", "qtyCt", "qtyCts", "qtyScrap", "basic", "gst", "grossValue",
+  "matAdvance", "gstTds", "tds", "netReceivable", "paymentReceived", "balanceToReceive",
+];
+function sumRows(rows) {
+  const t = {};
+  TOTAL_KEYS.forEach((k) => {
+    t[k] = rows.reduce((s, r) => s + (Number(r[k]) || 0), 0);
+  });
+  return t;
+}
+
+function periodLabel(fromDate, toDate) {
+  if (fromDate && toDate) return `Total (${fmtDate(fromDate)} - ${fmtDate(toDate)})`;
+  if (fromDate) return `Total (from ${fmtDate(fromDate)})`;
+  if (toDate) return `Total (up to ${fmtDate(toDate)})`;
+  return "Total";
+}
+
 function stamp() {
   return new Date().toISOString().slice(0, 10);
 }
@@ -91,10 +112,13 @@ function buildColumns({ showArea, qtyCols, ctMode }) {
   return cols;
 }
 
-function exportToExcel(report, rows, opts) {
+function exportToExcel(report, rows, opts, period) {
   const cols = buildColumns(opts);
   const data = [cols.map((c) => c.h)];
   rows.forEach((r) => data.push(cols.map((c) => c.v(r))));
+  if (period) {
+    data.push(cols.map((c, i) => (i === 0 ? period.label : c.t ? c.t(period.total) : "")));
+  }
   data.push(cols.map((c) => (c.t ? c.t(report.grandTotal) : "")));
   const ws = XLSX.utils.aoa_to_sheet(data);
   ws["!cols"] = cols.map((c) => ({ wch: c.w }));
@@ -103,7 +127,7 @@ function exportToExcel(report, rows, opts) {
   XLSX.writeFile(wb, `Bill-Wise-Report-${stamp()}.xlsx`);
 }
 
-async function exportToPDF(report, rows, company, opts) {
+async function exportToPDF(report, rows, company, opts, period) {
   const { default: jsPDF } = await import("jspdf");
   const autoTable = (await import("jspdf-autotable")).default;
   const doc = new jsPDF({ orientation: "landscape", unit: "pt", format: "a4" });
@@ -122,7 +146,12 @@ async function exportToPDF(report, rows, company, opts) {
   autoTable(doc, {
     head: [cols.map((c) => c.h)],
     body: rows.map((r) => cols.map((c) => String(c.v(r)))),
-    foot: [cols.map((c) => (c.t ? String(c.t(report.grandTotal)) : ""))],
+    foot: [
+      ...(period
+        ? [cols.map((c, i) => (i === 0 ? period.label : c.t ? String(c.t(period.total)) : ""))]
+        : []),
+      cols.map((c) => (c.t ? String(c.t(report.grandTotal)) : "")),
+    ],
     startY: 72,
     margin: { left: 40, right: 40 },
     theme: "grid",
@@ -190,16 +219,22 @@ export default function BillWiseReport() {
     });
   }, [report, search, fromDate, toDate, paymentStatus]);
 
+  // Period total: only when a From / To date is chosen.
+  const period = useMemo(() => {
+    if (!fromDate && !toDate) return null;
+    return { label: periodLabel(fromDate, toDate), total: sumRows(visibleRows) };
+  }, [visibleRows, fromDate, toDate]);
+
   function handleExportExcel() {
     if (!report) return;
-    exportToExcel(report, visibleRows, { showArea, qtyCols, ctMode });
+    exportToExcel(report, visibleRows, { showArea, qtyCols, ctMode }, period);
   }
 
   async function handleExportPdf() {
     if (!report) return;
     setExportingPdf(true);
     try {
-      await exportToPDF(report, visibleRows, group, { showArea, qtyCols, ctMode });
+      await exportToPDF(report, visibleRows, group, { showArea, qtyCols, ctMode }, period);
     } finally {
       setExportingPdf(false);
     }
@@ -364,6 +399,30 @@ export default function BillWiseReport() {
               ))}
             </tbody>
             <tfoot>
+              {period && (
+                <tr className="billwise-period-total">
+                  <td colSpan={showArea ? 4 : 3}>{period.label}</td>
+                  {qtyCols.map((c) => (
+                    <td key={c.key} className="text-right tabular">
+                      {fmtByWorkType(period.total[c.key], c.type)}
+                    </td>
+                  ))}
+                  <td className="text-right tabular">{fmtINR(period.total.basic)}</td>
+                  <td className="text-right tabular">{fmtINR(period.total.gst)}</td>
+                  <td className="text-right tabular">{fmtINR(period.total.grossValue)}</td>
+                  {!ctMode && (
+                    <td className="text-right tabular">{fmtINR(period.total.matAdvance)}</td>
+                  )}
+                  <td className="text-right tabular">{fmtINR(period.total.gstTds)}</td>
+                  <td className="text-right tabular">{fmtINR(period.total.tds)}</td>
+                  <td className="text-right tabular text-rivet2">
+                    {fmtINR(period.total.netReceivable)}
+                  </td>
+                  <td></td>
+                  <td className="text-right tabular">{fmtINR(period.total.paymentReceived)}</td>
+                  <td className="text-right tabular">{fmtINR(period.total.balanceToReceive)}</td>
+                </tr>
+              )}
               <tr>
                 <td>Grand Total</td>
                 <td></td>
