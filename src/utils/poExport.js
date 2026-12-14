@@ -237,22 +237,28 @@ export async function exportPOSheetToPDF(
       : fmtCell(v, 2);
 
   // ---- 3-row header band, mirroring the <thead> in POSheet.jsx ----
+  // No stretched "Invoice Numbers" banner: a cell spanning every invoice column
+  // cannot be split cleanly across horizontal page breaks, so the header is
+  // just two rows (invoice no. + date) that repeat on every page.
+  const hasInv = invoices.length > 0;
+  const hs = hasInv ? 2 : 1;
   const head = [
     [
-      { content: "No.", rowSpan: 3 },
-      { content: "Description", rowSpan: 3 },
-      { content: isCTType(po.workType) ? "Nos." : "Wt./Kg", rowSpan: 3, styles: { halign: "right" } },
-      ...(invoices.length > 0
-        ? [{ content: "Invoice Numbers", colSpan: invoices.length, styles: { halign: "center" } }]
-        : []),
-      { content: "Bala/Total", rowSpan: 3, styles: { halign: "right" } },
+      { content: "No.", rowSpan: hs },
+      { content: "Description", rowSpan: hs },
+      { content: isCTType(po.workType) ? "Nos." : "Wt./Kg", rowSpan: hs, styles: { halign: "right" } },
+      ...invoices.map((inv) => ({ content: inv.invoiceNo || "", styles: { halign: "right" } })),
+      { content: "Bala/Total", rowSpan: hs, styles: { halign: "right" } },
     ],
-    invoices.map((inv) => ({ content: inv.invoiceNo || "", styles: { halign: "right" } })),
-    invoices.map((inv) => ({
-      content: fmtDate(inv.invoiceDate),
-      styles: { halign: "right", textColor: COLOR_MUTED, fontStyle: "normal" },
-    })),
   ];
+  if (hasInv) {
+    head.push(
+      invoices.map((inv) => ({
+        content: fmtDate(inv.invoiceDate),
+        styles: { halign: "right", textColor: COLOR_MUTED, fontStyle: "normal" },
+      }))
+    );
+  }
 
   // ---- Body: item rows, total row, summary-header row, summary rows,
   // all in one table, with a parallel `rowMeta` array (same length/order)
@@ -303,6 +309,18 @@ export async function exportPOSheetToPDF(
 
   const lastColIndex = 2 + invoices.length + 1;
 
+  // Fixed column widths so nothing gets squeezed (No./Description used to
+  // collapse into vertical letters when there were many invoices, and the
+  // numeric columns stretched across the whole page when there were few).
+  // When the invoice columns don't fit on one page width, autoTable continues
+  // them on following pages, repeating No. + Description on every page.
+  const columnStyles = { ...rightAlignCols };
+  columnStyles[0] = { ...(columnStyles[0] || {}), cellWidth: 30 };
+  columnStyles[1] = { ...(columnStyles[1] || {}), cellWidth: 170 };
+  columnStyles[2] = { ...(columnStyles[2] || {}), cellWidth: 60 };
+  for (let i = 3; i < lastColIndex; i++) columnStyles[i] = { ...(columnStyles[i] || {}), cellWidth: 50 };
+  columnStyles[lastColIndex] = { ...(columnStyles[lastColIndex] || {}), cellWidth: 60 };
+
   autoTable(doc, {
     head,
     body,
@@ -312,7 +330,10 @@ export async function exportPOSheetToPDF(
     styles: { fontSize: 7, cellPadding: 3, valign: "middle", lineColor: [0, 0, 0], lineWidth: 0.5, fillColor: false, textColor: 20 },
     headStyles: { fillColor: false, textColor: 20, fontStyle: "bold", lineWidth: 0.5 },
     alternateRowStyles: { fillColor: false },
-    columnStyles: rightAlignCols,
+    columnStyles,
+    tableWidth: "wrap",
+    horizontalPageBreak: true,
+    horizontalPageBreakRepeat: [0, 1],
     didParseCell(data) {
       if (data.section !== "body") return;
       const meta = rowMeta[data.row.index];
