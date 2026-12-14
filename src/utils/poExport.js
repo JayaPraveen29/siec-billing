@@ -204,11 +204,19 @@ export async function exportPOSheetToPDF(
 
   doc.setFontSize(11);
   doc.setFont(undefined, "normal");
-  doc.text(`PO Billing Ledger — ${po.code || ""} (${po.poNumber || ""})`, 40, 40);
+  // Don't repeat the code when the PO number is identical (e.g. M S SCRAP).
+  const sameCodeAndNo =
+    String(po.code || "").trim().toLowerCase() === String(po.poNumber || "").trim().toLowerCase();
+  const pdfTitle = sameCodeAndNo || !po.poNumber
+    ? `PO Billing Ledger — ${po.code || ""}`
+    : `PO Billing Ledger — ${po.code || ""} (${po.poNumber || ""})`;
+  // M S SCRAP has no material advance, so hide the Mat. Adv. % for it.
+  const isMSScrap = String(po.code || "").replace(/\s+/g, "").toUpperCase() === "MSSCRAP";
+  doc.text(pdfTitle, 40, 40);
 
   doc.setFontSize(9);
   doc.text(
-    `Unit Rate: Rs.${fmtNum(po.unitRate, 2)}/${isCTType(po.workType) ? "Nos." : "kg"}   GST: ${po.gstPercent}%   TDS: ${po.tdsPercent}%${isCTType(po.workType) ? "" : `   Mat. Adv.: ${effectiveMatAdvPercent(po)}%`}`,
+    `Unit Rate: Rs.${fmtNum(po.unitRate, 2)}/${isCTType(po.workType) ? "Nos." : "kg"}   GST: ${po.gstPercent}%   TDS: ${po.tdsPercent}%${isCTType(po.workType) || isMSScrap ? "" : `   Mat. Adv.: ${effectiveMatAdvPercent(po)}%`}`,
     40,
     58
   );
