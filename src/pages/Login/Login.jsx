@@ -72,7 +72,7 @@ export default function Login() {
         </div>
         <h1 className="auth-title">{mode === "signin" ? "Welcome back" : "Request an account"}</h1>
         <p className="auth-sub">
-          {mode === "signin" ? "Sign in to continue." : "A Director or Admin will review your request."}
+          {mode === "signin" ? "Sign in to continue." : "A Director will review your request."}
         </p>
 
         <div className="auth-tabs">

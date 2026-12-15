@@ -1,16 +1,27 @@
 /* Shared by Login and AwaitingApproval */
+/* Background image: put your file at  public/login-bg.jpg  (served as /login-bg.jpg).
+   To use another name or type (png, webp), change the url() below.
+   The dark gradient on top keeps the card readable on any picture; if the image is
+   missing, the normal dark page background shows instead. */
 .auth-wrap {
   min-height: 100vh;
   display: flex;
   align-items: center;
   justify-content: center;
   padding: 1rem;
+  background-image:
+    linear-gradient(rgba(16, 22, 29, 0.55), rgba(16, 22, 29, 0.55)),
+    url("/login-bg.jpg");
+  background-size: cover;
+  background-position: center;
+  background-repeat: no-repeat;
 }
 
 .auth-card {
   width: 100%;
   max-width: 26rem;
-  background: var(--color-plate);
+  background: rgba(26, 35, 45, 0.94);
+  backdrop-filter: blur(3px);
   border: 1px solid var(--color-line);
   border-radius: var(--radius-sm);
   padding: 2rem;
