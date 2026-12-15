@@ -14,7 +14,11 @@ import {
   Scale,
   Banknote,
   ChevronDown,
+  ShieldCheck,
+  LogOut,
 } from "lucide-react";
+import { useAuth } from "../context/AuthContext";
+import { canApprove, roleLabel } from "../lib/permissions";
 import "./Sidebar.css";
 
 // Single-person icon drawn inline (no dependency on the lucide version).
@@ -51,6 +55,7 @@ const REPORT_PATHS = [
 
 export default function Sidebar() {
   const location = useLocation();
+  const { profile, logout } = useAuth();
   const reportsActiveByRoute = REPORT_PATHS.some((p) =>
     location.pathname.startsWith(p)
   );
@@ -198,6 +203,28 @@ export default function Sidebar() {
           </div>
         )}
       </nav>
+
+      {canApprove(profile) && (
+        <div className="sidebar-approvals">
+          <NavLink
+            to="/approvals"
+            className={({ isActive }) => `sidebar-link${isActive ? " active" : ""}`}
+          >
+            <ShieldCheck size={17} />
+            Approvals
+          </NavLink>
+        </div>
+      )}
+
+      <div className="sidebar-user">
+        <div className="sidebar-user-text">
+          <strong>{profile?.name}</strong>
+          <small>{roleLabel(profile?.role)}</small>
+        </div>
+        <button type="button" className="sidebar-logout" onClick={logout} title="Sign out" aria-label="Sign out">
+          <LogOut size={16} />
+        </button>
+      </div>
     </aside>
   );
 }

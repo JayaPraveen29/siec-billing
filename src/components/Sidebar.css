@@ -184,3 +184,20 @@
     padding-left: 2rem;
   }
 }
+/* signed-in user + sign out */
+.sidebar-user {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.75rem;
+  padding: 0.75rem 1.25rem;
+  border-top: 1px solid var(--color-line);
+}
+.sidebar-user-text { display: flex; flex-direction: column; min-width: 0; }
+.sidebar-user-text strong { font-size: 0.8125rem; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.sidebar-user-text small { font-size: 0.6875rem; color: var(--color-muted); font-family: var(--font-mono); }
+.sidebar-logout { color: var(--color-muted); padding: 0.375rem; border-radius: var(--radius-sm); flex-shrink: 0; }
+.sidebar-logout:hover { color: var(--color-paper); background: var(--color-plate2); }
+
+/* Approvals link sits just above the signed-in user block */
+.sidebar-approvals { padding: 0.5rem 0.75rem; border-top: 1px solid var(--color-line); }

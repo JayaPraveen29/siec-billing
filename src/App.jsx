@@ -13,9 +13,23 @@ import MaterialAdvanceEntry from "./pages/MaterialAdvanceEntry/MaterialAdvanceEn
 import MaterialAdvanceReport from "./pages/MaterialAdvanceReport/MaterialAdvanceReport";
 import AveragePriceReport from "./pages/AveragePriceReport/AveragePriceReport";
 import DateWiseReport from "./pages/DateWiseReport/Datewisereport";
+import Login from "./pages/Login/Login";
+import AwaitingApproval from "./pages/AwaitingApproval/AwaitingApproval";
+import Approvals from "./pages/Approvals/Approvals";
+import ProtectedRoute from "./components/ProtectedRoute";
+import { useAuth } from "./context/AuthContext";
+import { canApprove } from "./lib/permissions";
 import "./App.css";
 
 export default function App() {
+  const { user, profile, loading } = useAuth();
+  if (loading) return null;
+
+  // Signed out -> Sign in / Sign up
+  if (!user) return <Login />;
+  // Signed in but not approved (pending / rejected / no record) -> waiting screen
+  if (!profile || profile.status !== "approved") return <AwaitingApproval />;
+
   return (
     <div className="app-shell">
       <Sidebar />
@@ -34,6 +48,10 @@ export default function App() {
           <Route path="/reports/material-advance" element={<MaterialAdvanceReport />} />
           <Route path="/reports/average-price" element={<AveragePriceReport />} />
           <Route path="/reports/date-wise" element={<DateWiseReport />} />
+          <Route
+            path="/approvals"
+            element={<ProtectedRoute allow={canApprove}><Approvals /></ProtectedRoute>}
+          />
           <Route path="*" element={<Navigate to="/" replace />} />
         </Routes>
       </main>
